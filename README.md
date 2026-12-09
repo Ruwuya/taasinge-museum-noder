@@ -9,7 +9,20 @@ digitising the music.
 
 ## Status
 
-Analysis and data modelling. Database, backend and hosting are not decided yet (see `docs/`).
+- **Done:** analysis of the Access database, normalized data model, ER diagrams, MySQL creation
+  script ([src/db/CreationScript.sql](src/db/CreationScript.sql)), tested locally.
+- **Next:** migration tool (Access → MySQL), then the web application.
+
+## Technology
+
+| Area | Choice |
+| --- | --- |
+| Database | MySQL 8.4, `utf8mb4` / `utf8mb4_da_0900_ai_ci`, InnoDB |
+| Web app | ASP.NET Core Razor Pages + EF Core (Pomelo.EntityFrameworkCore.MySql), server-rendered HTML, no React |
+| Hosting | Simply.com Basic web hotel, paid for by the museum, on `noder.taasingemusikmuseum.dk`. Two databases: production and test |
+| Migration | C# console app in `migration/`, reusing the EF Core models |
+
+Local development: MySQL 8.4, database `TaasingeTestDB`.
 
 ## Repository structure
 
@@ -17,8 +30,8 @@ Analysis and data modelling. Database, backend and hosting are not decided yet (
 | --- | --- |
 | `docs/` | Project overview, open questions for the museum, report notes |
 | `diagrams/` | ER and database diagrams (Mermaid and draw.io) |
-| `migration/` | Scripts for moving data from Access to the new database |
-| `src/` | The web application (not started) |
+| `migration/` | Tool for moving data from Access to the new database |
+| `src/` | Database script (`src/db/`) and the web application (not started) |
 
 ## Data
 
@@ -27,5 +40,5 @@ private persons. Ask the team for a copy.
 
 ## Team
 
-- Rene Hinrichsen
-- (teammate)
+- René Hinrichsen
+- Christian

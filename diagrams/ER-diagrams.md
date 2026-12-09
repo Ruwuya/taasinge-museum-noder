@@ -1,7 +1,8 @@
 # Tåsinge Museum – ER diagrams
 
 Two diagrams: the current Access database (as-is) and the proposed normalized model (to-be).
-Both are DBMS-independent. Data types are generic; concrete types are chosen when the DBMS is decided.
+Both are DBMS-independent and use generic data types. The physical schema for MySQL 8.4 is in
+`src/db/CreationScript.sql`.
 
 ## Legend
 

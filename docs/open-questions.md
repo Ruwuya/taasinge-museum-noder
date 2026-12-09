@@ -1,6 +1,7 @@
 # Open questions for Tåsinge Museum
 
-- [ ] Where should the system be hosted, and who will own, pay for and maintain it after the project?
+- [x] Where should the system be hosted? Simply.com Basic web hotel, paid for by the museum, set up by John Pedersen.
+- [ ] Who maintains the system after the project ends?
 - [ ] Are the old Ids written on the physical items or boxes?
 - [ ] Is "Udstilling" in `samlingen.kasse` a box, or items on display? What does "stor kasse" = "s" mean?
 - [ ] How were width and height measured, and in which order?

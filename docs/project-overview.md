@@ -44,7 +44,7 @@ The database has 10 tables with 1,176 rows in total and no relationships defined
 
 ## 3. Proposed database design
 
-The design is normalized to 3NF and also satisfies BCNF, because every table has a single key and there are no overlapping candidate keys. It is DBMS-independent: only data types and scripts depend on which database is chosen.
+The design is normalized to 3NF and also satisfies BCNF, because every table has a single key and there are no overlapping candidate keys. It also satisfies 4NF: independent multi-valued facts (people and instruments) are kept in separate junction tables. The logical model is DBMS-independent; the physical schema for MySQL 8.4 is in src/db/CreationScript.sql.
 
 Every physical object becomes one row in item. A box, the folders in it and the booklets in those are linked through parent_item_id, which replaces the per-box tables.
 
@@ -75,32 +75,50 @@ Every physical object becomes one row in item. A box, the folders in it and the 
 
 - Free-text descriptions stay as text. Only data that is searched or reused (people, places, instruments, locations, publishers) is split into tables.
 
+- Values that cannot be parsed are kept as text next to the parsed value (e.g. date_note next to year_from / year_to), so nothing is lost.
+
+### Integrity rules
+
+- **Deleting an item** also deletes its person links, instrument links and item links (CASCADE). Its legacy_record rows are kept but no longer point to an item (SET NULL).
+
+- **Deleting a location, publisher or place** leaves the items (and people) that used it without one (SET NULL).
+
+- **Everything else is protected** (RESTRICT): for example, a person, role or instrument that is still in use cannot be deleted, and neither can a box that still contains items.
+
+- **CHECK constraints:** sizes and counts must be greater than 0, years must be between 1500 and 2100 with year_to not before year_from, and names, titles and URLs may not be empty.
+
+- That an item is not its own parent, and that there are no cycles in the box/folder tree, is checked by the application.
+
 ## 4. Data migration
 
 All 1,176 rows will be migrated. Each becomes one item, and the original row is stored in legacy_record, so no historical data is lost.
 
-1.  Export the Access tables to CSV.
+1.  Export the Access tables to UTF-8 CSV.
 
-2.  Clean the data with a script: trim and normalize case, merge spelling variants through a mapping list approved by the museum, split list fields into rows, and parse sizes and years.
+2.  Clean the data: trim text, turn empty values into NULL, merge spelling variants through a mapping list approved by the museum, split list fields into rows, turn the 15 instrument columns into rows, and parse sizes (to mm) and years.
 
-3.  Flag values that cannot be parsed or look wrong for a person to check, instead of fixing them automatically.
+3.  Load the cleaned data: lookup tables first (without duplicates), then items, then the junction tables.
 
-4.  Load the cleaned data into the new database.
+4.  Report values that cannot be parsed or look wrong for a person to check, instead of fixing them automatically.
 
-The boxes in samlingen.kasse (Tåsinge, Fyn, Jylland, Stentryk…) become rows in location, so every item points to the box it is stored in. The migration is written as a script that can be run again, because the museum may keep registering in Access while the new system is being built.
+The migration is a C# console application that reuses the web application's EF Core models. It runs against the test database first.
 
-## 5. Technology choices (not decided yet)
+The boxes in samlingen.kasse (Tåsinge, Fyn, Jylland, Stentryk…) become rows in location, so every item points to the box it is stored in. The migration empties the tables and loads everything again each time it runs, because the museum may keep registering in Access while the new system is being built.
 
-| Area      | Options                                  | Deciding factor                                                                                |
-|---------------|----------------------------------------------|----------------------------------------------------------------------------------------------------|
-| Database      | PostgreSQL (e.g. Neon), SQL Server, MySQL    | Where the museum wants it hosted and who maintains it. All three handle many users at once.        |
-| Backend / web | ASP.NET Core Razor Pages, or PHP             | The museum's existing hosting. Razor Pages fits our .NET experience; PHP fits a typical web hotel. |
-| Frontend      | Server-rendered HTML with minimal JavaScript | Instructor recommends avoiding React so future maintainers don't need framework knowledge.         |
-| Hosting       | Museum's web host or a cloud service         | Must be owned and paid for by the museum, not the students.                                        |
+## 5. Technology choices
+
+| Area          | Choice                                                                  | Reason                                                                                               |
+|---------------|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
+| Database      | MySQL 8.4 (utf8mb4, Danish collation, InnoDB)                           | Included in the museum's web hotel. Handles several users at once.                                   |
+| Backend / web | ASP.NET Core Razor Pages with Entity Framework Core (Pomelo MySQL)      | Fits our .NET experience and is supported by the web hotel.                                          |
+| Frontend      | Server-rendered HTML with minimal JavaScript, styled like the museum's site | Instructor recommends avoiding React so future maintainers don't need framework knowledge.       |
+| Hosting       | Simply.com Basic web hotel on noder.taasingemusikmuseum.dk              | Owned and paid for by the museum, not the students. Two databases: production and test.              |
+
+The museum's web contact, John Pedersen, buys the web hotel, creates the subdomain, provides the database credentials and the site's font, and adds a "Nodedatabase" link to the museum's website menu.
 
 ## 6. Open questions for the museum
 
-- Where should the system be hosted, and who will maintain it after the project?
+- Who will maintain the system after the project?
 
 - Are the old Ids written on the physical items or boxes?
 
@@ -116,8 +134,10 @@ The boxes in samlingen.kasse (Tåsinge, Fyn, Jylland, Stentryk…) become rows i
 
 - Will volunteers keep using Access during the project?
 
+- Who needs to change data, and should search be public?
+
 ## 7. Status and next steps
 
-**Done:** analysis of the Access database, normalized logical model, ER diagrams (as-is and to-be) in Mermaid and draw.io.
+**Done:** analysis of the Access database, normalized logical model, ER diagrams (as-is and to-be) in Mermaid and draw.io, hosting and technology chosen, MySQL creation script written and tested locally.
 
-**Next:** send the open questions to the museum, write the first product backlog and user stories, build the migration script up to a DBMS-independent format, and make a mockup of the data-entry form to show the volunteers.
+**Next:** meeting with the museum on 17 December 2026 (Access analysis, ER design, hosting plan), build the migration tool and run it against the test database, write the first product backlog and user stories with estimates, and make a mockup of the data-entry form to show the volunteers.
