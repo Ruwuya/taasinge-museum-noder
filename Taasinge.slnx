@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/migration/">
+    <Project Path="migration/Taasinge.Migration.Tests/Taasinge.Migration.Tests.csproj" />
+    <Project Path="migration/Taasinge.Migration/Taasinge.Migration.csproj" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/Taasinge.Data/Taasinge.Data.csproj" />
+  </Folder>
+</Solution>
