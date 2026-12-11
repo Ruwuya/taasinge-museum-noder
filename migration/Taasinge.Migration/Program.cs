@@ -1,96 +1,177 @@
-﻿using Microsoft.EntityFrameworkCore;
+﻿using CsvHelper;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Taasinge.Data.Models;
-using CsvHelper;
 using Taasinge.Migration.Cleaning;
 using Taasinge.Migration.Drafts;
+using Taasinge.Migration.Mappings;
 using Taasinge.Migration.Sources;
 
+// Paths are relative to the folder the program is run from: migration/Taasinge.Migration
+string csvFolder = Path.Combine("..", "output", "csv");      // made by export.sh
+string mappingsFolder = Path.Combine("..", "mappings");
+string publishersFile = Path.Combine(mappingsFolder, "publishers.csv");
+string placesFile = Path.Combine(mappingsFolder, "places.csv");
+string peopleFile = Path.Combine(mappingsFolder, "people.csv"); // git-ignored: private names
+
 // ---------------------------------------------------------------
-// 1. Which database? Must be given explicitly: --target test|prod
+// 1. What to do:
+//      --suggest-mappings    write draft mapping files (no database needed)
+//      --target test|prod    migrate into that database
 // ---------------------------------------------------------------
-if (args.Length != 2 || args[0] != "--target" || (args[1] != "test" && args[1] != "prod"))
+bool suggestMappings = args is ["--suggest-mappings"];
+bool migrate = args is ["--target", "test" or "prod"];
+
+if (!suggestMappings && !migrate)
 {
     Console.WriteLine("Usage: dotnet run -- --target test|prod");
+    Console.WriteLine("       dotnet run -- --suggest-mappings");
     return 1;
 }
 
-string target = args[1];
+TaasingeContext? db = null;
 
-// The migration empties the tables first, so production needs a confirmation.
-if (target == "prod")
+if (migrate)
 {
-    Console.Write("This will DELETE ALL DATA in the production database. Type YES to continue: ");
-    if (Console.ReadLine() != "YES")
+    string target = args[1];
+
+    // The migration empties the tables first, so production needs a confirmation.
+    if (target == "prod")
     {
-        Console.WriteLine("Cancelled.");
+        Console.Write("This will DELETE ALL DATA in the production database. Type YES to continue: ");
+        if (Console.ReadLine() != "YES")
+        {
+            Console.WriteLine("Cancelled.");
+            return 1;
+        }
+    }
+
+    // -----------------------------------------------------------
+    // 2. Configuration: connection strings come from user-secrets
+    //    (local) or environment variables (other machines / server).
+    // -----------------------------------------------------------
+    IConfiguration config = new ConfigurationBuilder()
+        .AddUserSecrets<Program>()
+        .AddEnvironmentVariables()
+        .Build();
+
+    // "test" -> ConnectionStrings:Test, "prod" -> ConnectionStrings:Prod
+    string connectionName = target == "test" ? "Test" : "Prod";
+    string? connectionString = config.GetConnectionString(connectionName);
+
+    if (string.IsNullOrWhiteSpace(connectionString))
+    {
+        Console.WriteLine($"No connection string 'ConnectionStrings:{connectionName}' found.");
+        Console.WriteLine($"Set it with: dotnet user-secrets set \"ConnectionStrings:{connectionName}\" '<connection string>'");
         return 1;
     }
+
+    // -----------------------------------------------------------
+    // 3. Database context + connection test
+    // -----------------------------------------------------------
+    DbContextOptions<TaasingeContext> options = new DbContextOptionsBuilder<TaasingeContext>()
+        .UseMySQL(connectionString)
+        .Options;
+
+    db = new TaasingeContext(options);
+
+    if (!db.Database.CanConnect())
+    {
+        Console.WriteLine($"Could not connect to the {target} database.");
+        return 1;
+    }
+
+    Console.WriteLine($"Connected to the {target} database.");
 }
 
 // ---------------------------------------------------------------
-// 2. Configuration: connection strings come from user-secrets
-//    (local) or environment variables (other machines / server).
+// 4. Read Sangbøger.csv
 // ---------------------------------------------------------------
-IConfiguration config = new ConfigurationBuilder()
-    .AddUserSecrets<Program>()
-    .AddEnvironmentVariables()
-    .Build();
-
-// "test" -> ConnectionStrings:Test, "prod" -> ConnectionStrings:Prod
-string connectionName = target == "test" ? "Test" : "Prod";
-string? connectionString = config.GetConnectionString(connectionName);
-
-if (string.IsNullOrWhiteSpace(connectionString))
+List<SangbogRow> records;
+using (var stream = File.OpenRead(Path.Combine(csvFolder, "Sangbøger.csv")))
+using (var csv = CsvReader.Create(stream))
 {
-    Console.WriteLine($"No connection string 'ConnectionStrings:{connectionName}' found.");
-    Console.WriteLine($"Set it with: dotnet user-secrets set \"ConnectionStrings:{connectionName}\" '<connection string>'");
-    return 1;
+    records = csv.GetRecords<SangbogRow>().ToList();
 }
-
-// ---------------------------------------------------------------
-// 3. Database context
-// ---------------------------------------------------------------
-DbContextOptions<TaasingeContext> options = new DbContextOptionsBuilder<TaasingeContext>()
-    .UseMySQL(connectionString)
-    .Options;
-
-using var db = new TaasingeContext(options);
-
-// ---------------------------------------------------------------
-// 4. Connection test (temporary, replaced by the migration later)
-// ---------------------------------------------------------------
-if (!db.Database.CanConnect())
-{
-    Console.WriteLine($"Could not connect to the {target} database.");
-    return 1;
-}
-
-Console.WriteLine($"Connected to the {target} database. item_type rows: {db.ItemTypes.Count()}");
-
-// ---------------------------------------------------------------
-// 5. Read Sangbøger.csv (made by export.sh). The path is relative to
-//    the folder the program is run from: migration/Taasinge.Migration
-// ---------------------------------------------------------------
-string path = Path.Combine("..", "output", "csv", "Sangbøger.csv");
-using var stream = File.OpenRead(path);
-using var csv = CsvReader.Create(stream);
-List<SangbogRow> records = csv.GetRecords<SangbogRow>().ToList();
 
 Console.WriteLine($"Read {records.Count} rows from Sangbøger");
 
 // ---------------------------------------------------------------
-// 6. Clean: every row becomes an ItemDraft. Values that cannot be
+// 5. Clean: every row becomes an ItemDraft. Values that cannot be
 //    cleaned automatically are collected in issues.
 // ---------------------------------------------------------------
 var issues = new List<Issue>();
 var mapper = new SangbogMapper(issues);
 List<ItemDraft> items = records.Select(mapper.Map).ToList();
 
-Console.WriteLine($"Cleaned {items.Count} items, {issues.Count} values need checking:");
+Console.WriteLine($"Cleaned {items.Count} items");
+
+// ---------------------------------------------------------------
+// 6a. --suggest-mappings: write the draft mapping files and stop.
+// ---------------------------------------------------------------
+if (suggestMappings)
+{
+    List<PersonMappingRow> people = MappingFile.ReadPeople(peopleFile);
+    int newPeople = MappingFile.AddMissing(
+        people,
+        MappingSuggester.SuggestPeople(items.SelectMany(i => i.People).Select(p => p.Name)),
+        r => r.Original);
+
+    List<NameMappingRow> publishers = MappingFile.ReadNames(publishersFile);
+    int newPublishers = MappingFile.AddMissing(
+        publishers,
+        MappingSuggester.SuggestNames(items.Select(i => i.PublisherName).OfType<string>()),
+        r => r.Original);
+
+    // Places: where items were published, and where people are from.
+    IEnumerable<string> placeValues = items.Select(i => i.PlaceName)
+        .Concat(people.Select(p => Text.Clean(p.Place)))
+        .OfType<string>();
+
+    List<NameMappingRow> places = MappingFile.ReadNames(placesFile);
+    int newPlaces = MappingFile.AddMissing(places, MappingSuggester.SuggestNames(placeValues), r => r.Original);
+
+    MappingFile.WriteNames(publishersFile, publishers);
+    MappingFile.WriteNames(placesFile, places);
+    MappingFile.WritePeople(peopleFile, people);
+
+    Console.WriteLine($"Added {newPublishers} new values to {publishersFile}");
+    Console.WriteLine($"Added {newPlaces} new values to {placesFile}");
+    Console.WriteLine($"Added {newPeople} new values to {peopleFile}");
+    Console.WriteLine("Check the files and set tjekket to \"ja\" on the rows you have checked.");
+    return 0;
+}
+
+// ---------------------------------------------------------------
+// 6b. --target: replace Access spellings with the names from the
+//     mapping files.
+// ---------------------------------------------------------------
+List<NameMappingRow> publisherRows = MappingFile.ReadNames(publishersFile);
+List<NameMappingRow> placeRows = MappingFile.ReadNames(placesFile);
+List<PersonMappingRow> personRows = MappingFile.ReadPeople(peopleFile);
+
+var normaliser = new NameNormaliser(publisherRows, placeRows, personRows, issues);
+foreach (ItemDraft item in items)
+{
+    normaliser.Apply(item);
+}
+
+PrintUnchecked(publishersFile, publisherRows.Count(r => r.Checked != MappingFile.Checked), publisherRows.Count);
+PrintUnchecked(placesFile, placeRows.Count(r => r.Checked != MappingFile.Checked), placeRows.Count);
+PrintUnchecked(peopleFile, personRows.Count(r => r.Checked != MappingFile.Checked), personRows.Count);
+
+Console.WriteLine($"{issues.Count} values need checking:");
 foreach (Issue issue in issues)
 {
     Console.WriteLine($"  {issue.SourceTable} Id {issue.SourceId}, {issue.Column}: \"{issue.Value}\" - {issue.Problem}");
 }
 
+// Step 5 (next): load the items into the database.
+
+db?.Dispose();
 return 0;
+
+static void PrintUnchecked(string file, int notChecked, int total) =>
+    Console.WriteLine(total == 0
+        ? $"{file}: missing - run with --suggest-mappings first"
+        : $"{file}: {notChecked} of {total} rows not checked yet");

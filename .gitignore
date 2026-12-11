@@ -430,3 +430,5 @@ FodyWeavers.xsd
 *.laccdb
 migration/output/
 .env
+# Mapping file with names of private persons (donors): share like the .accdb, never commit
+migration/mappings/people.csv

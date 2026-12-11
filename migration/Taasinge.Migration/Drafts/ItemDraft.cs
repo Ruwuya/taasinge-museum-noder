@@ -46,8 +46,12 @@ public class ItemDraft
 }
 
 /// <summary>A person or organisation linked to an item, in a role ("udgiver", "donor"...).</summary>
-/// <param name="Name">Still the raw text from Access; split and matched in step 4.</param>
-public record PersonDraft(string Name, string Role);
+/// <param name="Name">The raw Access text after cleaning; after NameNormaliser, one person's name.</param>
+/// <param name="Role">role.name</param>
+/// <param name="Kind">"person" or "organisation" (person.kind); null until mapped.</param>
+/// <param name="PlaceName">Where the person is from (person.place_id).</param>
+/// <param name="Note">Anything else from the text (person.note).</param>
+public record PersonDraft(string Name, string Role, string? Kind = null, string? PlaceName = null, string? Note = null);
 
 /// <summary>A link to a scan, table of contents or web page. Kind: scan, toc or external.</summary>
 public record LinkDraft(string Url, string Kind);
