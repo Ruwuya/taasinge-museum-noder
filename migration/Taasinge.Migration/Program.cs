@@ -1,6 +1,10 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Taasinge.Data.Models;
+using CsvHelper;
+using Taasinge.Migration.Cleaning;
+using Taasinge.Migration.Drafts;
+using Taasinge.Migration.Sources;
 
 // ---------------------------------------------------------------
 // 1. Which database? Must be given explicitly: --target test|prod
@@ -63,4 +67,30 @@ if (!db.Database.CanConnect())
 }
 
 Console.WriteLine($"Connected to the {target} database. item_type rows: {db.ItemTypes.Count()}");
+
+// ---------------------------------------------------------------
+// 5. Read Sangbøger.csv (made by export.sh). The path is relative to
+//    the folder the program is run from: migration/Taasinge.Migration
+// ---------------------------------------------------------------
+string path = Path.Combine("..", "output", "csv", "Sangbøger.csv");
+using var stream = File.OpenRead(path);
+using var csv = CsvReader.Create(stream);
+List<SangbogRow> records = csv.GetRecords<SangbogRow>().ToList();
+
+Console.WriteLine($"Read {records.Count} rows from Sangbøger");
+
+// ---------------------------------------------------------------
+// 6. Clean: every row becomes an ItemDraft. Values that cannot be
+//    cleaned automatically are collected in issues.
+// ---------------------------------------------------------------
+var issues = new List<Issue>();
+var mapper = new SangbogMapper(issues);
+List<ItemDraft> items = records.Select(mapper.Map).ToList();
+
+Console.WriteLine($"Cleaned {items.Count} items, {issues.Count} values need checking:");
+foreach (Issue issue in issues)
+{
+    Console.WriteLine($"  {issue.SourceTable} Id {issue.SourceId}, {issue.Column}: \"{issue.Value}\" - {issue.Problem}");
+}
+
 return 0;
