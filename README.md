@@ -18,7 +18,7 @@ digitising the music.
 | Area | Choice |
 | --- | --- |
 | Database | MySQL 8.4, `utf8mb4` / `utf8mb4_da_0900_ai_ci`, InnoDB |
-| Web app | ASP.NET Core Razor Pages + EF Core (Pomelo.EntityFrameworkCore.MySql), server-rendered HTML, no React |
+| Web app | ASP.NET Core Razor Pages + EF Core 10 (Oracle's MySql.EntityFrameworkCore), server-rendered HTML, no React |
 | Hosting | Simply.com Basic web hotel, paid for by the museum, on `noder.taasingemusikmuseum.dk`. Two databases: production and test |
 | Migration | C# console app in `migration/`, reusing the EF Core models |
 

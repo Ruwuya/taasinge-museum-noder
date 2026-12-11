@@ -110,7 +110,7 @@ The boxes in samlingen.kasse (Tåsinge, Fyn, Jylland, Stentryk…) become rows i
 | Area          | Choice                                                                  | Reason                                                                                               |
 |---------------|-------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------|
 | Database      | MySQL 8.4 (utf8mb4, Danish collation, InnoDB)                           | Included in the museum's web hotel. Handles several users at once.                                   |
-| Backend / web | ASP.NET Core Razor Pages with Entity Framework Core (Pomelo MySQL)      | Fits our .NET experience and is supported by the web hotel.                                          |
+| Backend / web | ASP.NET Core Razor Pages with Entity Framework Core 10 (Oracle's MySql.EntityFrameworkCore) | Fits our .NET experience and is supported by the web hotel. EF Core 10 is an LTS release (supported until November 2028). Oracle's provider was chosen over Pomelo, which has had no release since August 2025 and does not support EF Core 10. |
 | Frontend      | Server-rendered HTML with minimal JavaScript, styled like the museum's site | Instructor recommends avoiding React so future maintainers don't need framework knowledge.       |
 | Hosting       | Simply.com Basic web hotel on noder.taasingemusikmuseum.dk              | Owned and paid for by the museum, not the students. Two databases: production and test.              |
 
