@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Taasinge.Data.Models;
 using Taasinge.Migration.Cleaning;
 using Taasinge.Migration.Drafts;
+using Taasinge.Migration.Loading;
 using Taasinge.Migration.Mappings;
 using Taasinge.Migration.Sources;
 
@@ -166,9 +167,37 @@ foreach (Issue issue in issues)
     Console.WriteLine($"  {issue.SourceTable} Id {issue.SourceId}, {issue.Column}: \"{issue.Value}\" - {issue.Problem}");
 }
 
-// Step 5 (next): load the items into the database.
+// ---------------------------------------------------------------
+// 7. Load: empty the tables and insert everything, in one transaction.
+// ---------------------------------------------------------------
+try
+{
+    new DatabaseLoader(db!, issues).Load(items);
+}
+catch (Exception ex)
+{
+    // The transaction is rolled back: the database is unchanged.
+    Console.WriteLine("Loading failed, nothing was changed in the database:");
+    for (Exception? e = ex; e is not null; e = e.InnerException)
+    {
+        Console.WriteLine($"  {e.Message}");
+    }
+    return 1;
+}
 
-db?.Dispose();
+Console.WriteLine("Loaded into the database:");
+Console.WriteLine($"  item          {db!.Items.Count(),5}");
+Console.WriteLine($"  item_person   {db.ItemPeople.Count(),5}");
+Console.WriteLine($"  item_link     {db.ItemLinks.Count(),5}");
+Console.WriteLine($"  legacy_record {db.LegacyRecords.Count(),5}");
+Console.WriteLine($"  person        {db.People.Count(),5}");
+Console.WriteLine($"  publisher     {db.Publishers.Count(),5}");
+Console.WriteLine($"  place         {db.Places.Count(),5}");
+Console.WriteLine($"  location      {db.Locations.Count(),5}");
+Console.WriteLine($"  role          {db.Roles.Count(),5}");
+Console.WriteLine($"  item_type     {db.ItemTypes.Count(),5}");
+
+db.Dispose();
 return 0;
 
 static void PrintUnchecked(string file, int notChecked, int total) =>

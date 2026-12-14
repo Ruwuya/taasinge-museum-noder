@@ -51,10 +51,14 @@ public class SangbogMapper(List<Issue> issues)
         return item;
     }
 
+    // The volunteers' own convention in Access for a book without a title. Square brackets
+    // mean "added by the cataloguer, not printed on the item" (as in library cataloguing).
+    public const string MissingTitleText = "[titel mangler]";
+
     private string MissingTitle(string id)
     {
-        AddIssue(id, "Bogtitel", null, "No title; stored as \"(uden titel)\"");
-        return "(uden titel)";
+        AddIssue(id, "Bogtitel", null, $"No title; stored as \"{MissingTitleText}\"");
+        return MissingTitleText;
     }
 
     private void MapSize(SangbogRow row, ItemDraft item)
