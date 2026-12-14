@@ -68,7 +68,7 @@ public class NameNormaliser
         if (!people.TryGetValue(person.Name, out List<PersonMappingRow>? rows))
         {
             AddIssue(item, "people.csv", person.Name, "Not in people.csv; stored as one person");
-            yield return person;
+            yield return person with { PlaceName = MapPlace(person.PlaceName) };
             yield break;
         }
 
@@ -80,11 +80,8 @@ public class NameNormaliser
                 continue;
             }
 
-            string? place = Text.Clean(row.Place);
-            if (place is not null && places.TryGetValue(place, out string? mappedPlace))
-            {
-                place = mappedPlace; // same spelling rules as item places: Kjøbenhavn -> København
-            }
+            // The place from people.csv wins; otherwise the place the table gave (boeger's "sted").
+            string? place = MapPlace(Text.Clean(row.Place) ?? person.PlaceName);
 
             yield return person with
             {
@@ -95,6 +92,10 @@ public class NameNormaliser
             };
         }
     }
+
+    // Same spelling rules as item places: Kjøbenhavn -> København. Unknown places are kept.
+    private string? MapPlace(string? place) =>
+        place is not null && places.TryGetValue(place, out string? mapped) ? mapped : place;
 
     private static Dictionary<string, string?> ToDictionary(IEnumerable<NameMappingRow> rows)
     {

@@ -129,11 +129,11 @@ public class FieldCleaner(string tableName, List<Issue> issues)
     }
 
     /// <summary>Adds the whole text as one person; it is split and matched by NameNormaliser.</summary>
-    public static void Person(ItemDraft item, string? raw, string role)
+    public static void Person(ItemDraft item, string? raw, string role, string? place = null)
     {
         if (Text.Clean(raw) is { } name)
         {
-            item.People.Add(new PersonDraft(name, role));
+            item.People.Add(new PersonDraft(name, role, PlaceName: Text.Clean(place)));
         }
     }
 

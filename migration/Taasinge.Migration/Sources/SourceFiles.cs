@@ -20,6 +20,12 @@ public static class SourceFiles
         var korsang = new KorsangMapper(issues);
         items.AddRange(ReadKorsange(csvFolder).Select(korsang.Map));
 
+        var horneHylde = new HorneHyldeMapper(issues);
+        items.AddRange(ReadHorneHylden(csvFolder).Select(horneHylde.Map));
+
+        var boeger = new BoegerMapper(issues);
+        items.AddRange(ReadBoeger(csvFolder).Select(boeger.Map));
+
         return items;
     }
 
@@ -41,6 +47,24 @@ public static class SourceFiles
         using var csv = CsvReader.Create(stream);
         List<KorsangRow> rows = csv.GetRecords<KorsangRow>().ToList();
         Console.WriteLine($"Read {rows.Count,4} rows from korsange");
+        return rows;
+    }
+
+    private static List<HorneHyldeRow> ReadHorneHylden(string folder)
+    {
+        using var stream = File.OpenRead(Path.Combine(folder, "Horne-hylden.csv"));
+        using var csv = CsvReader.Create(stream);
+        List<HorneHyldeRow> rows = csv.GetRecords<HorneHyldeRow>().ToList();
+        Console.WriteLine($"Read {rows.Count,4} rows from Horne-hylden");
+        return rows;
+    }
+
+    private static List<BoegerRow> ReadBoeger(string folder)
+    {
+        using var stream = File.OpenRead(Path.Combine(folder, "boeger.csv"));
+        using var csv = CsvReader.Create(stream);
+        List<BoegerRow> rows = csv.GetRecords<BoegerRow>().ToList();
+        Console.WriteLine($"Read {rows.Count,4} rows from boeger");
         return rows;
     }
 }

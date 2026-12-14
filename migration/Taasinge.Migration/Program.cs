@@ -115,8 +115,10 @@ if (suggestMappings)
             publishers.Select(p => Text.Clean(p.Name)).OfType<string>()),
         r => r.Original);
 
-    // Places: where items were published, and where people are from.
+    // Places: where items were published, and where people are from
+    // (from the mapping file, or given by the table itself as in boeger's "sted").
     IEnumerable<string> placeValues = items.Select(i => i.PlaceName)
+        .Concat(items.SelectMany(i => i.People).Select(p => p.PlaceName))
         .Concat(people.Select(p => Text.Clean(p.Place)))
         .OfType<string>();
 
