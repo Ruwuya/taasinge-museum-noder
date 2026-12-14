@@ -1,5 +1,4 @@
-﻿using CsvHelper;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Taasinge.Data.Models;
 using Taasinge.Migration.Cleaning;
@@ -86,24 +85,12 @@ if (migrate)
 }
 
 // ---------------------------------------------------------------
-// 4. Read Sangbøger.csv
-// ---------------------------------------------------------------
-List<SangbogRow> records;
-using (var stream = File.OpenRead(Path.Combine(csvFolder, "Sangbøger.csv")))
-using (var csv = CsvReader.Create(stream))
-{
-    records = csv.GetRecords<SangbogRow>().ToList();
-}
-
-Console.WriteLine($"Read {records.Count} rows from Sangbøger");
-
-// ---------------------------------------------------------------
-// 5. Clean: every row becomes an ItemDraft. Values that cannot be
-//    cleaned automatically are collected in issues.
+// 4+5. Read every migrated Access table and clean it: every row
+//      becomes an ItemDraft. Values that cannot be cleaned
+//      automatically are collected in issues.
 // ---------------------------------------------------------------
 var issues = new List<Issue>();
-var mapper = new SangbogMapper(issues);
-List<ItemDraft> items = records.Select(mapper.Map).ToList();
+List<ItemDraft> items = SourceFiles.ReadAll(csvFolder, issues);
 
 Console.WriteLine($"Cleaned {items.Count} items");
 
@@ -115,13 +102,17 @@ if (suggestMappings)
     List<PersonMappingRow> people = MappingFile.ReadPeople(peopleFile);
     int newPeople = MappingFile.AddMissing(
         people,
-        MappingSuggester.SuggestPeople(items.SelectMany(i => i.People).Select(p => p.Name)),
+        MappingSuggester.SuggestPeople(
+            items.SelectMany(i => i.People).Select(p => p.Name),
+            people.Select(p => Text.Clean(p.Name)).OfType<string>()),
         r => r.Original);
 
     List<NameMappingRow> publishers = MappingFile.ReadNames(publishersFile);
     int newPublishers = MappingFile.AddMissing(
         publishers,
-        MappingSuggester.SuggestNames(items.Select(i => i.PublisherName).OfType<string>()),
+        MappingSuggester.SuggestNames(
+            items.Select(i => i.PublisherName).OfType<string>(),
+            publishers.Select(p => Text.Clean(p.Name)).OfType<string>()),
         r => r.Original);
 
     // Places: where items were published, and where people are from.
@@ -130,7 +121,10 @@ if (suggestMappings)
         .OfType<string>();
 
     List<NameMappingRow> places = MappingFile.ReadNames(placesFile);
-    int newPlaces = MappingFile.AddMissing(places, MappingSuggester.SuggestNames(placeValues), r => r.Original);
+    int newPlaces = MappingFile.AddMissing(
+        places,
+        MappingSuggester.SuggestNames(placeValues, places.Select(p => Text.Clean(p.Name)).OfType<string>()),
+        r => r.Original);
 
     MappingFile.WriteNames(publishersFile, publishers);
     MappingFile.WriteNames(placesFile, places);
@@ -189,6 +183,7 @@ Console.WriteLine("Loaded into the database:");
 Console.WriteLine($"  item          {db!.Items.Count(),5}");
 Console.WriteLine($"  item_person   {db.ItemPeople.Count(),5}");
 Console.WriteLine($"  item_link     {db.ItemLinks.Count(),5}");
+Console.WriteLine($"  item_instrument {db.Items.SelectMany(i => i.Instruments).Count(),3}");
 Console.WriteLine($"  legacy_record {db.LegacyRecords.Count(),5}");
 Console.WriteLine($"  person        {db.People.Count(),5}");
 Console.WriteLine($"  publisher     {db.Publishers.Count(),5}");
@@ -196,6 +191,7 @@ Console.WriteLine($"  place         {db.Places.Count(),5}");
 Console.WriteLine($"  location      {db.Locations.Count(),5}");
 Console.WriteLine($"  role          {db.Roles.Count(),5}");
 Console.WriteLine($"  item_type     {db.ItemTypes.Count(),5}");
+Console.WriteLine($"  instrument    {db.Instruments.Count(),5}");
 
 db.Dispose();
 return 0;

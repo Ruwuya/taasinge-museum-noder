@@ -43,6 +43,9 @@ public class ItemDraft
     // Junctions
     public List<PersonDraft> People { get; } = [];
     public List<LinkDraft> Links { get; } = [];
+
+    /// <summary>Instruments and voice parts by name ("Sopran", "Klaver"); become item_instrument rows.</summary>
+    public List<string> Instruments { get; } = [];
 }
 
 /// <summary>A person or organisation linked to an item, in a role ("udgiver", "donor"...).</summary>

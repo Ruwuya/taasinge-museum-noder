@@ -29,6 +29,7 @@ public class DatabaseLoader(TaasingeContext db, List<Issue> issues)
     private readonly Dictionary<string, Location> locations = new(NameComparer);
     private readonly Dictionary<string, Role> roles = new(NameComparer);
     private readonly Dictionary<string, Person> people = new(NameComparer);
+    private readonly Dictionary<string, Instrument> instruments = new(NameComparer);
 
     public void Load(IReadOnlyList<ItemDraft> drafts)
     {
@@ -126,6 +127,13 @@ public class DatabaseLoader(TaasingeContext db, List<Issue> issues)
             {
                 item.ItemPeople.Add(new ItemPerson { Person = person, Role = role });
             }
+        }
+
+        // item_instrument is a pure junction table (only the two keys), so EF Core maps it as a
+        // many-to-many: adding to item.Instruments inserts the item_instrument row.
+        foreach (string name in draft.Instruments.Distinct(NameComparer))
+        {
+            item.Instruments.Add(GetOrAdd(instruments, name, n => new Instrument { Name = n }));
         }
 
         item.LegacyRecords.Add(new LegacyRecord

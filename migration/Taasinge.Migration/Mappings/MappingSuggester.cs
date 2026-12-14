@@ -18,7 +18,9 @@ public static partial class MappingSuggester
     /// common spelling for all of them.
     /// </summary>
     /// <param name="values">Every value as it appears in the data, repeats included.</param>
-    public static List<NameMappingRow> SuggestNames(IEnumerable<string> values)
+    /// <param name="knownNames">Names a person has already approved in the file. A new value
+    /// that is a spelling variant of one of them gets that name suggested.</param>
+    public static List<NameMappingRow> SuggestNames(IEnumerable<string> values, IEnumerable<string>? knownNames = null)
     {
         // Most common first, so the most common spelling becomes the suggested name.
         var byCount = values
@@ -27,7 +29,11 @@ public static partial class MappingSuggester
             .ThenBy(g => g.Key, StringComparer.Ordinal)
             .Select(g => g.Key);
 
-        var chosen = new List<(string Name, string Key)>();
+        // Approved names first, so they win over spellings found in the data.
+        var chosen = (knownNames ?? [])
+            .Distinct()
+            .Select(name => (Name: name, Key: Similarity.Key(name)))
+            .ToList();
         var rows = new List<NameMappingRow>();
 
         foreach (string value in byCount)
@@ -37,7 +43,7 @@ public static partial class MappingSuggester
 
             if (match is null)
             {
-                chosen.Add((value, key));
+                chosen.Add((Name: value, Key: key));
             }
 
             rows.Add(new NameMappingRow
@@ -63,7 +69,9 @@ public static partial class MappingSuggester
     public record PersonSuggestion(string Name, string Kind, string? Place, string? Note);
 
     /// <param name="values">Every text from the people columns, repeats included.</param>
-    public static List<PersonMappingRow> SuggestPeople(IEnumerable<string> values)
+    /// <param name="knownNames">Names a person has already approved in people.csv. They are
+    /// used for every new name with the same key ("N.Johan Laursen" -> "N. Johan Laursen").</param>
+    public static List<PersonMappingRow> SuggestPeople(IEnumerable<string> values, IEnumerable<string>? knownNames = null)
     {
         List<string> all = values.ToList();
         var distinct = all.Distinct().ToList();
@@ -79,6 +87,12 @@ public static partial class MappingSuggester
             .ToDictionary(
                 g => g.Key,
                 g => g.GroupBy(p => p.Name).OrderByDescending(n => n.Count()).First().Key);
+
+        // Approved names win over spellings found in the data.
+        foreach (string known in knownNames ?? [])
+        {
+            spellingByKey[Similarity.Key(known)] = known;
+        }
 
         return distinct
             .OrderBy(v => v, StringComparer.CurrentCulture)

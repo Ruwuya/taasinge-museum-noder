@@ -128,3 +128,33 @@ public class ValueMapsTests
         Assert.Equal(expected, ValueMaps.NormaliseNotation(input));
     }
 }
+
+public class VoiceParserTests
+{
+    // Real values from the "stemmer" column in korsange.
+    [Theory]
+    [InlineData("Sopran, alt, tenor, bas", new[] { "Sopran", "Alt", "Tenor", "Bas" })]
+    [InlineData("Sopran-Alt-Tenor-Bas", new[] { "Sopran", "Alt", "Tenor", "Bas" })]
+    [InlineData("SATB", new[] { "Sopran", "Alt", "Tenor", "Bas" })]
+    [InlineData("4 st. kor SATB", new[] { "Sopran", "Alt", "Tenor", "Bas" })]
+    [InlineData("Sopran-Alt-Bas", new[] { "Sopran", "Alt", "Bas" })]
+    [InlineData("Tenor 1 + 2 og Bas 1 + 2", new[] { "Tenor", "Bas" })]
+    [InlineData("Sopran 1 + sopran 2", new[] { "Sopran" })]           // each voice once
+    [InlineData("2do tenor", new[] { "Tenor" })]
+    [InlineData("Sopran-Alt(-Tenor-Bas)", new[] { "Sopran", "Alt", "Tenor", "Bas" })]
+    public void FindsTheVoices(string input, string[] expected)
+    {
+        Assert.Equal(expected, VoiceParser.Parse(input));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("4 st. kor")]
+    [InlineData("Herrekor")]
+    [InlineData("To stemmer")]
+    [InlineData("stemmer til ledsagende salonorkester")] // "alt" inside a word does not count
+    public void VagueTextsNameNoVoices(string? input)
+    {
+        Assert.Empty(VoiceParser.Parse(input));
+    }
+}

@@ -156,3 +156,26 @@ public class AddMissingTests
         Assert.Contains(existing, r => r.Original == "Gyldendal");
     }
 }
+
+public class KnownNamesTests
+{
+    [Fact]
+    public void NewPublisherVariantGetsTheApprovedName()
+    {
+        // "Det Schønbergske Forlag" was corrected by a person; a new typo should get that name,
+        // not the most common spelling in the data.
+        string[] values = ["Det Schønbergske Forlg", "Det Schønbergske Forlg"];
+
+        var rows = MappingSuggester.SuggestNames(values, knownNames: ["Det Schønbergske Forlag"]);
+
+        Assert.Equal("Det Schønbergske Forlag", Assert.Single(rows).Name);
+    }
+
+    [Fact]
+    public void NewPersonTextGetsTheApprovedSpelling()
+    {
+        var rows = MappingSuggester.SuggestPeople(["N.Johan Laursen"], knownNames: ["N. Johan Laursen"]);
+
+        Assert.Equal("N. Johan Laursen", Assert.Single(rows).Name);
+    }
+}
