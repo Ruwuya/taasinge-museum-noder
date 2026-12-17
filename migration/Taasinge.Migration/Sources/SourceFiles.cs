@@ -26,6 +26,9 @@ public static class SourceFiles
         var boeger = new BoegerMapper(issues);
         items.AddRange(ReadBoeger(csvFolder).Select(boeger.Map));
 
+        var lager = new LagerMapper(issues);
+        items.AddRange(ReadLager(csvFolder).Select(lager.Map));
+
         return items;
     }
 
@@ -65,6 +68,15 @@ public static class SourceFiles
         using var csv = CsvReader.Create(stream);
         List<BoegerRow> rows = csv.GetRecords<BoegerRow>().ToList();
         Console.WriteLine($"Read {rows.Count,4} rows from boeger");
+        return rows;
+    }
+
+    private static List<LagerRow> ReadLager(string folder)
+    {
+        using var stream = File.OpenRead(Path.Combine(folder, "lager.csv"));
+        using var csv = CsvReader.Create(stream);
+        List<LagerRow> rows = csv.GetRecords<LagerRow>().ToList();
+        Console.WriteLine($"Read {rows.Count,4} rows from lager");
         return rows;
     }
 }

@@ -105,9 +105,7 @@ public class DatabaseLoader(TaasingeContext db, List<Issue> issues)
                 ? GetOrAdd(publishers, publisher, name => new Publisher { Name = name })
                 : null,
             PublicationPlace = GetPlace(draft.PlaceName),
-            Location = draft.LocationName is { } location
-                ? GetOrAdd(locations, location, name => new Location { Name = name })
-                : null,
+            Location = GetLocation(draft),
         };
 
         foreach (LinkDraft link in draft.Links)
@@ -144,6 +142,30 @@ public class DatabaseLoader(TaasingeContext db, List<Issue> issues)
         });
 
         return item;
+    }
+
+    /// <summary>
+    /// The same name may exist in several places ("Kasse 1" in Lager and in another room),
+    /// so a location inside another one is remembered by both names.
+    /// </summary>
+    private Location? GetLocation(ItemDraft draft)
+    {
+        if (draft.LocationName is not { } name)
+        {
+            return null;
+        }
+
+        Location? parent = draft.LocationParentName is { } parentName
+            ? GetOrAdd(locations, parentName, n => new Location { Name = n })
+            : null;
+
+        string key = parent is null ? name : $"{parent.Name} > {name}";
+        return GetOrAdd(locations, key, _ => new Location
+        {
+            Name = name,
+            Kind = draft.LocationKind,
+            ParentLocation = parent,
+        });
     }
 
     private Place? GetPlace(string? name) =>

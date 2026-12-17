@@ -157,12 +157,6 @@ PrintUnchecked(publishersFile, publisherRows.Count(r => r.Checked != MappingFile
 PrintUnchecked(placesFile, placeRows.Count(r => r.Checked != MappingFile.Checked), placeRows.Count);
 PrintUnchecked(peopleFile, personRows.Count(r => r.Checked != MappingFile.Checked), personRows.Count);
 
-Console.WriteLine($"{issues.Count} values need checking:");
-foreach (Issue issue in issues)
-{
-    Console.WriteLine($"  {issue.SourceTable} Id {issue.SourceId}, {issue.Column}: \"{issue.Value}\" - {issue.Problem}");
-}
-
 // ---------------------------------------------------------------
 // 7. Load: empty the tables and insert everything, in one transaction.
 // ---------------------------------------------------------------
@@ -179,6 +173,13 @@ catch (Exception ex)
         Console.WriteLine($"  {e.Message}");
     }
     return 1;
+}
+
+// Printed after loading, because the loader reports issues too (e.g. a person with two places).
+Console.WriteLine($"{issues.Count} values need checking:");
+foreach (Issue issue in issues)
+{
+    Console.WriteLine($"  {issue.SourceTable} Id {issue.SourceId}, {issue.Column}: \"{issue.Value}\" - {issue.Problem}");
 }
 
 Console.WriteLine("Loaded into the database:");

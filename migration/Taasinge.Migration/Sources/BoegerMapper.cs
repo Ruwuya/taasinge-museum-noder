@@ -27,7 +27,7 @@ public class BoegerMapper(List<Issue> issues)
     private static readonly HashSet<string> PublishingPlaces = new(StringComparer.OrdinalIgnoreCase)
     {
         "København", "Kjøbenhavn", "Leipzig", "London", "Stockholm", "Stockholm/Helsingfors",
-        "Helsingfors", "Hamborg", "Kristiania, Norge", "Tyskland", "Sverige", "Finland",
+        "Helsingfors", "Hamborg", "Aarhus", "Kristiania, Norge", "Tyskland", "Sverige", "Finland",
         "England", "Maiami, Flodisa, USA",
     };
 

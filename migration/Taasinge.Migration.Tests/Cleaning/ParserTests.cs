@@ -158,3 +158,31 @@ public class VoiceParserTests
         Assert.Empty(VoiceParser.Parse(input));
     }
 }
+
+public class InstrumentParserTests
+{
+    // Real values from the "instrument" column in lager.
+    [Theory]
+    [InlineData("violin + klaver", new[] { "Violin", "Klaver" })]
+    [InlineData("klaver violin", new[] { "Klaver", "Violin" })]
+    [InlineData("Violin, mandolin, blæsere", new[] { "Violin", "Mandolin" })]
+    [InlineData("Klaver, blokfløjte", new[] { "Klaver", "Blokfløjte" })] // not "Fløjte"
+    [InlineData("Tromboen og kornet", new[] { "Trombone", "Kornet" })]
+    [InlineData("Salonorkester", new string[0])]
+    [InlineData("bl.a. harmoniumskole", new string[0])]
+    [InlineData(null, new string[0])]
+    public void FindsTheInstruments(string? input, string[] expected)
+    {
+        Assert.Equal(expected, InstrumentParser.Parse(input, out List<string> unclear));
+        Assert.Empty(unclear);
+    }
+
+    [Theory]
+    [InlineData("Violin, Cello, Bas", new[] { "Violin", "Cello" }, "Bas")]
+    [InlineData("Bassoon, Klarinet, fagot", new[] { "Klarinet", "Fagot" }, "Bassoon")]
+    public void ReportsUnclearWords(string input, string[] expected, string expectedUnclear)
+    {
+        Assert.Equal(expected, InstrumentParser.Parse(input, out List<string> unclear));
+        Assert.Equal([expectedUnclear], unclear);
+    }
+}

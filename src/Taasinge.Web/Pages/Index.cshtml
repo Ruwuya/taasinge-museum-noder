@@ -1,0 +1,57 @@
+@page
+@model IndexModel
+@{
+    ViewData["Title"] = "Søg";
+}
+
+<h1>Søg i nodesamlingen</h1>
+
+<form method="get">
+    <label for="q">Søg efter titel, person, instrument, forlag eller placering</label>
+    <input type="search" id="q" name="q" value="@Model.Q">
+    <button type="submit">Søg</button>
+</form>
+
+@if (Model.HasSearched)
+{
+    <p>
+        @Model.Total @(Model.Total == 1 ? "resultat" : "resultater")
+        @if (Model.Total > Model.Results.Count)
+        {
+            <text>(viser de første @Model.Results.Count)</text>
+        }
+    </p>
+
+    @if (Model.Results.Count > 0)
+    {
+        <table border="1">
+            <thead>
+                <tr>
+                    <th>Titel</th>
+                    <th>Type</th>
+                    <th>År</th>
+                    <th>Personer</th>
+                    <th>Instrumenter</th>
+                    <th>Forlag</th>
+                    <th>Placering</th>
+                    <th>Beskrivelse</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.Results)
+                {
+                    <tr>
+                        <td>@item.Title</td>
+                        <td>@item.Type</td>
+                        <td>@item.Years</td>
+                        <td>@string.Join(", ", item.People)</td>
+                        <td>@string.Join(", ", item.Instruments)</td>
+                        <td>@item.Publisher</td>
+                        <td>@item.Location</td>
+                        <td>@item.Description</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}

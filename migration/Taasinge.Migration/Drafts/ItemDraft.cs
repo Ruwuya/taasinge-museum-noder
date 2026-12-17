@@ -40,6 +40,12 @@ public class ItemDraft
     public string? PlaceName { get; set; }
     public string? LocationName { get; set; }
 
+    /// <summary>location.kind: room, shelf or box. Only used when LocationName is set.</summary>
+    public string? LocationKind { get; set; }
+
+    /// <summary>The location that contains it, e.g. "Lager" for "Kasse 1".</summary>
+    public string? LocationParentName { get; set; }
+
     // Junctions
     public List<PersonDraft> People { get; } = [];
     public List<LinkDraft> Links { get; } = [];
