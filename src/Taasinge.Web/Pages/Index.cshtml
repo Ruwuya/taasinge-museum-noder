@@ -7,7 +7,7 @@
 <h1>Søg i nodesamlingen</h1>
 
 <form method="get">
-    <label for="q">Søg efter titel, person, instrument, forlag eller placering</label>
+    <label for="q">Søg efter titel, person, instrument, forlag, by, årstal eller placering</label>
     <input type="search" id="q" name="q" value="@Model.Q">
     <button type="submit">Søg</button>
 </form>
@@ -33,6 +33,7 @@
                     <th>Personer</th>
                     <th>Instrumenter</th>
                     <th>Forlag</th>
+                    <th>Udgivet i</th>
                     <th>Placering</th>
                     <th>Beskrivelse</th>
                 </tr>
@@ -47,6 +48,7 @@
                         <td>@string.Join(", ", item.People)</td>
                         <td>@string.Join(", ", item.Instruments)</td>
                         <td>@item.Publisher</td>
+                        <td>@item.PublicationPlace</td>
                         <td>@item.Location</td>
                         <td>@item.Description</td>
                     </tr>

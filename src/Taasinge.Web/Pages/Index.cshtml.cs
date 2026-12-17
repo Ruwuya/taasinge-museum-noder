@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -5,7 +6,7 @@ using Taasinge.Data.Models;
 
 namespace Taasinge.Web.Pages;
 
-public class IndexModel(TaasingeContext db) : PageModel
+public partial class IndexModel(TaasingeContext db) : PageModel
 {
     private const int MaxResults = 100;
 
@@ -30,6 +31,10 @@ public class IndexModel(TaasingeContext db) : PageModel
         // "carmen violin" finds the item "Violin 1" whose first piece is "Carmen".
         foreach (string word in Q!.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
+            // "1937" also finds items dated with a range around it, e.g. 1920-1940.
+            // year is null for everything else, and comparing with null is never true in SQL.
+            short? year = YearWord().IsMatch(word) ? short.Parse(word) : null;
+
             query = query.Where(i =>
                 i.Title.Contains(word)
                 || i.Description!.Contains(word)
@@ -37,10 +42,12 @@ public class IndexModel(TaasingeContext db) : PageModel
                 || i.Notation!.Contains(word)
                 || i.ItemType.Name.Contains(word)
                 || i.Publisher!.Name.Contains(word)
+                || i.PublicationPlace!.Name.Contains(word)
                 || i.Location!.Name.Contains(word)
                 || i.Location!.ParentLocation!.Name.Contains(word)
                 || i.ItemPeople.Any(p => p.Person.Name.Contains(word))
-                || i.Instruments.Any(n => n.Name.Contains(word)));
+                || i.Instruments.Any(n => n.Name.Contains(word))
+                || (i.YearFrom <= year && i.YearTo >= year));
         }
 
         Total = await query.CountAsync();
@@ -55,6 +62,7 @@ public class IndexModel(TaasingeContext db) : PageModel
                 i.YearFrom,
                 i.YearTo,
                 i.Publisher!.Name,
+                i.PublicationPlace!.Name,
                 i.Location!.ParentLocation!.Name,
                 i.Location!.Name,
                 i.Description,
@@ -63,6 +71,10 @@ public class IndexModel(TaasingeContext db) : PageModel
             .AsSplitQuery()
             .ToListAsync();
     }
+
+    // Exactly four digits, 1000-2999.
+    [GeneratedRegex("^[12][0-9]{3}$")]
+    private static partial Regex YearWord();
 }
 
 /// <summary>Only the columns the result table shows, so the rest is not read from the database.</summary>
@@ -72,6 +84,7 @@ public record SearchResult(
     short? YearFrom,
     short? YearTo,
     string? Publisher,
+    string? PublicationPlace,
     string? ParentLocation,
     string? LocationName,
     string? Description,
